@@ -1,0 +1,251 @@
+# =============================================================================
+# AutoValuate AI — Car Price Prediction System
+# Requirements & Full Project Plan
+# Python Environment: Python 3.14.7 (Windows 64-bit)
+# =============================================================================
+#
+# QUICK SETUP & COMMANDS:
+#   1. Create & activate venv:
+#        python -m venv .venv
+#        .\.venv\Scripts\Activate.ps1
+#   2. Install dependencies:
+#        pip install -r requirements.txt
+#   3. Train models & export visualizations:
+#        python -m src.train
+#   4. Launch Streamlit web application:
+#        streamlit run app.py            (http://localhost:8501)
+#   5. Run automated tests:
+#        python -m pytest -v
+#
+# =============================================================================
+# FULL PROJECT PLAN
+# =============================================================================
+#
+# 1. PROJECT OBJECTIVE
+#    Build an end-to-end used car resale price prediction system combining
+#    classical Machine Learning (Scikit-learn) and Deep Learning (TensorFlow /
+#    Keras), supported by interactive & statistical visualizations (Plotly,
+#    Seaborn, Matplotlib) and served through a modern dark-themed Streamlit app.
+#
+# 2. TECHNOLOGIES USED
+#    - Programming Language   : Python 3.14.7
+#    - Data Processing        : Pandas, NumPy, SciPy
+#    - Machine Learning       : Scikit-learn
+#    - Deep Learning          : TensorFlow / Keras
+#    - Visualization          : Matplotlib, Seaborn, Plotly
+#    - Application Framework  : Streamlit
+#    - Serialization & Tests  : Joblib, Pytest
+#    - AI Coding Tools        : Google Antigravity / IBM Bob
+#
+# 3. DATASET OVERVIEW (data/raw/car_details_user.csv)
+#    - Raw Size       : 4,340 rows x 8 columns (0 missing values)
+#    - Duplicates     : 763 exact duplicate rows removed
+#    - Cleaned Size   : 3,577 unique used-car listings
+#    - Columns        : name, year, selling_price, km_driven,
+#                       fuel, seller_type, transmission, owner
+#    - Target Variable: selling_price (INR, ₹20,000 – ₹89,00,000; median ₹3.50L)
+#    - Year Coverage  : 1992 – 2020 (reference_year = 2021 for car_age)
+#
+# 4. PHASE-BY-PHASE IMPLEMENTATION PLAN
+#
+#    Phase 1 — Environment & Project Setup
+#      - Initialize isolated virtual environment (.venv)
+#      - Configure modular folders: src/, data/, models/, reports/, tests/
+#      - Centralize paths, constants, and INR/Lakh formatters in src/config.py
+#
+#    Phase 2 — Data Ingestion (src/data_loader.py)
+#      - Load the 8-column CarDekho CSV dataset from data/raw/
+#      - Validate expected columns and log shape/source metadata
+#
+#    Phase 3 — Data Cleaning & Feature Engineering (src/preprocessing.py)
+#      - Drop exact duplicate rows and normalize text/numeric types
+#      - Filter invalid prices (< ₹20,000) and extreme km/year anomalies
+#      - Engineer domain features:
+#          * brand         : Manufacturer name (handles Mercedes-Benz, Land Rover)
+#          * car_model     : Normalized model family (e.g., Maruti Swift Dzire,
+#                            Toyota Innova Crysta, Hyundai Creta)
+#          * car_age       : reference_year - year
+#          * km_per_year   : km_driven / (car_age + 1)
+#          * log_km_driven : log1p(km_driven)
+#      - Build leak-free Scikit-learn ColumnTransformer (126 encoded features):
+#          * Numeric       : SimpleImputer(median) + StandardScaler
+#          * car_model TE  : SimpleImputer + cross-fitted TargetEncoder
+#                            (KFold, cv=5, smooth="auto") + StandardScaler
+#          * Categoricals  : SimpleImputer(most_frequent) +
+#                            OneHotEncoder(handle_unknown="ignore", min_frequency=8)
+#      - Apply log1p(selling_price) target transform during training and
+#        expm1() at inference to stabilize price skew & prevent negatives
+#
+#    Phase 4 — Machine Learning Modeling (src/train.py)
+#      - Stratified/random 80/20 split (train=2,861, test=716, seed=42)
+#      - Wrap preprocessor + model in Pipeline for leak-free 5-fold CV
+#      - Train & evaluate 5 Scikit-learn regressors:
+#          1. Linear Regression
+#          2. Ridge Regression (alpha=1.0)
+#          3. Decision Tree Regressor (max_depth=12, min_samples_leaf=5)
+#          4. Random Forest Regressor (200 trees, max_depth=18)
+#          5. Gradient Boosting Regressor (250 stages, lr=0.06, max_depth=5)
+#      - Persist preprocessor.joblib & sk_models.joblib
+#
+#    Phase 5 — Deep Learning Modeling (src/train.py)
+#      - Build regularized Sequential MLP in TensorFlow / Keras:
+#          Input(126) -> Dense(128, relu) -> BatchNorm -> Dropout(0.12)
+#                     -> Dense(64, relu)  -> BatchNorm -> Dropout(0.08)
+#                     -> Dense(32, relu)  -> Dense(1, linear)
+#      - Initialize output bias to mean(log1p(y_train)) for fast convergence
+#      - Loss: Huber(delta=1.0) | Optimizer: Adam(lr=3e-3) | Metric: MAE
+#      - Callbacks: EarlyStopping(patience=15) & ReduceLROnPlateau(patience=6)
+#      - Save keras_model.keras and epoch metrics in training_history.json
+#
+#    Phase 6 — Visualization & Reporting (src/visualizations.py)
+#      - Unified Dark Obsidian / Indigo / Cyan palette across all libraries
+#      - Static PNGs exported to reports/figures/ (Matplotlib & Seaborn):
+#          * price_distribution.png   (hist + KDE, raw & log target)
+#          * correlation_heatmap.png  (numeric correlation matrix)
+#          * price_by_categories.png  (fuel, transmission, seller, owner boxplots)
+#          * model_comparison.png     (R², MAE, RMSE benchmark bars)
+#          * actual_vs_predicted.png  (scatter + residual distribution)
+#          * keras_training_history.png (loss & MAE epoch curves)
+#      - Interactive charts for Streamlit (Plotly):
+#          * Brand median bar chart & fuel-type donut chart (Overview)
+#          * Valuation meter gauge & all-model comparison bars (Predict)
+#          * Price vs year, price vs km, brand boxplot (EDA)
+#          * Model benchmark, actual vs predicted, feature importance,
+#            and Keras loss/MAE epoch curves (Models & Deep Learning)
+#
+#    Phase 7 — Streamlit Web Application (app.py & .streamlit/config.toml)
+#      - Dark obsidian glassmorphism theme with Plus Jakarta Sans font
+#      - 5 interactive pages via sidebar navigation:
+#          1. Overview & KPIs        : Hero banner, KPIs, brand/fuel visuals,
+#                                      leaderboard snapshot, cleaned data preview
+#          2. Predict Car Price      : 1-click presets, dynamic Brand -> Model
+#                                      dropdowns, valuation card, gauge & comparison
+#          3. Exploratory Analysis   : Dynamic filters + Plotly & Seaborn tabs
+#          4. Models & Deep Learning : Leaderboard, CV scores, diagnostics,
+#                                      feature importance & Keras training curves
+#          5. Batch Prediction       : CSV upload, template download, bulk
+#                                      scoring, fleet KPIs & downloadable results
+#
+#    Phase 8 — Testing, Validation & Documentation
+#      - Unit & integration tests in tests/test_pipeline.py (pytest)
+#      - Streamlit 5-page smoke test via streamlit.testing.v1.AppTest
+#      - Documentation in README.md and full plan in requirements.txt
+#
+# 5. CURRENT BENCHMARK RESULTS (Held-Out Test Set: 716 Cars)
+#    Model                   | Framework          | R² (₹) | R² (log) | MAE       | MAPE
+#    ------------------------|--------------------|--------|----------|-----------|-------
+#    Linear Regression       | Scikit-learn       | 0.7122 | 0.8804   | ₹1,02,298 | 21.60%
+#    Ridge Regression        | Scikit-learn       | 0.6784 | 0.8787   | ₹1,04,059 | 21.63%
+#    Neural Network (Keras)  | TensorFlow / Keras | 0.6527 | 0.8696   | ₹1,07,864 | 22.99%
+#    Gradient Boosting       | Scikit-learn       | 0.6166 | 0.8784   | ₹1,07,936 | 21.44%
+#    Random Forest           | Scikit-learn       | 0.5947 | 0.8681   | ₹1,11,930 | 22.42%
+#    Decision Tree           | Scikit-learn       | 0.5615 | 0.8004   | ₹1,40,885 | 29.53%
+#
+# 6. PROJECT STRUCTURE
+#    .
+#    ├── .streamlit/config.toml   # Dark obsidian theme configuration
+#    ├── app.py                   # Streamlit web application
+#    ├── requirements.txt         # Pinned dependencies & full project plan
+#    ├── README.md                # Usage guide & documentation
+#    ├── data/
+#    │   ├── raw/                 # car_details_user.csv (original 4,340 rows)
+#    │   └── processed/           # cars_cleaned.csv (3,577 unique rows)
+#    ├── models/                  # preprocessor, sk_models, keras_model, metrics
+#    ├── reports/figures/         # 6 dark-themed Matplotlib/Seaborn PNGs
+#    ├── src/
+#    │   ├── config.py
+#    │   ├── data_loader.py
+#    │   ├── preprocessing.py
+#    │   ├── train.py
+#    │   ├── predictor.py
+#    │   └── visualizations.py
+#    └── tests/
+#        └── test_pipeline.py
+#
+# 7. FUTURE ENHANCEMENTS
+#    - Add hyperparameter tuning (GridSearchCV / Optuna) for tree & Keras models
+#    - Add XGBoost / LightGBM comparison benchmarks
+#    - Enrich dataset with engine CC, mileage, max power, and city/location
+#    - Add SHAP explainability for individual car price predictions
+#    - Add FastAPI REST endpoint + Dockerfile for cloud deployment
+#
+# =============================================================================
+# PINNED PYTHON DEPENDENCIES
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. Data Processing & Scientific Computing
+#    - numpy: Numerical arrays, log1p/expm1 target transforms, math utilities
+#    - pandas: CSV ingestion, deduplication, feature engineering, aggregations
+#    - scipy: Statistical and sparse/numeric backend required by scikit-learn
+#    - python-dateutil, tzdata: Date/time parsing and timezone support for pandas
+# -----------------------------------------------------------------------------
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+python-dateutil==4.0.0
+tzdata==2026.6
+
+# -----------------------------------------------------------------------------
+# 2. Machine Learning (Scikit-learn)
+#    - scikit-learn: ColumnTransformer, SimpleImputer, StandardScaler,
+#      OneHotEncoder, TargetEncoder, KFold cross-validation, Linear/Ridge,
+#      DecisionTree, RandomForest, GradientBoosting, and regression metrics
+#    - joblib: Model and preprocessor persistence (.joblib)
+#    - threadpoolctl, narwhals: Thread control and dataframe interop backends
+# -----------------------------------------------------------------------------
+scikit-learn==1.10.0
+joblib==1.6.0
+threadpoolctl==3.8.0
+narwhals==2.31.0
+
+# -----------------------------------------------------------------------------
+# 3. Deep Learning (TensorFlow / Keras)
+#    - tensorflow: Neural network training & inference engine (CPU/oneDNN on Windows)
+#    - keras: Sequential MLP API (Dense, BatchNormalization, Dropout, Huber,
+#      Adam, EarlyStopping, ReduceLROnPlateau, .keras model serialization)
+#    - h5py, ml_dtypes, protobuf, absl-py: Core TensorFlow/Keras runtime deps
+# -----------------------------------------------------------------------------
+tensorflow==2.22.0
+keras==3.16.0
+h5py==3.15.1
+ml_dtypes==0.7.0
+protobuf==7.37.1
+absl-py==2.5.1
+
+# -----------------------------------------------------------------------------
+# 4. Data Visualization
+#    - matplotlib: Static diagnostic figures (benchmarks, residuals, Keras curves)
+#    - seaborn: Statistical plots (price distribution/KDE, heatmap, boxplots)
+#    - plotly: Interactive dark-mode charts (scatter, donut, gauge, bars, boxplots)
+#    - pillow: Image handling for PNG export/rendering
+# -----------------------------------------------------------------------------
+matplotlib==3.11.2
+seaborn==0.13.2
+plotly==7.2.0
+pillow==13.0.0
+
+# -----------------------------------------------------------------------------
+# 5. Web Application Development (Streamlit)
+#    - streamlit: Multi-page interactive web application & dashboard
+#    - pyarrow: Fast dataframe serialization inside Streamlit
+#    - altair, pydeck, watchdog: Streamlit charting, map, and hot-reload support
+# -----------------------------------------------------------------------------
+streamlit==1.68.0
+pyarrow==26.0.1
+altair==6.4.0
+pydeck==0.9.4
+watchdog==7.1.1
+
+# -----------------------------------------------------------------------------
+# 6. Testing & Verification
+#    - pytest: Unit and integration test runner (tests/test_pipeline.py)
+# -----------------------------------------------------------------------------
+pytest==9.2.0
+
+# -----------------------------------------------------------------------------
+# Note: Transitive dependencies (grpcio, uvicorn, starlette, requests, etc.)
+# are resolved automatically by pip when installing the packages above.
+# To lock every single transitive package in the environment, run:
+#   pip freeze > requirements-lock.txt
+# -----------------------------------------------------------------------------
